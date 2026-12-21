@@ -34,7 +34,7 @@ def render_tab4():
             f"📌 Prophet columns available: "
             f"<b>{', '.join(st.session_state.prophet_cols_added)}</b>. "
             "They are pre-selected in <b>Non-media / organic</b> below — "
-            "just save the configuration to include them in the model."
+            "remove any you don't want, then save the configuration."
         )
 
     # ── A. Variable Selection ─────────────────────────────────────────
@@ -55,7 +55,7 @@ def render_tab4():
         non_media = safe_multiselect(
             "🗂️ Non-media / organic (incl. prophet columns)",
             options=remaining2,
-            require=prophet_in_scope,
+            default=prophet_in_scope,
             key="cfg_nonmedia",
         )
     with col4:
