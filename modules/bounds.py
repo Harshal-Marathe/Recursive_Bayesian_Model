@@ -165,7 +165,9 @@ def _build_theta0_and_bounds(df, g):
     n_comp_bounds   = [_hb(c, "hill_n", A_LO, A_HI) for c in COMP_MEDIA_COLS]
     s_comp_bounds   = [_hb(c, "hill_s")       for c in COMP_MEDIA_COLS]
     a_comp_bounds   = [_hb(c, "hill_adstock") for c in COMP_MEDIA_COLS]
-    price_ls_bounds = [_b(c, "ls", 0.2, 0.8) for c in g["PRICE_COLS"]]
+    # Starting price coefficient on the data's own scale
+    y_mean = float(np.mean(np.abs(df[g["TARGET_COL"]])))
+    price_init = [-0.1 * y_mean / max(float(np.mean(np.abs(df[c]))), 1e-9) for c in g["PRICE_COLS"]]
 
     # ── theta0 assembly ───────────────────────────────────────────────
     theta0 = np.concatenate([
@@ -193,8 +195,7 @@ def _build_theta0_and_bounds(df, g):
         np.full(N_CROSS, A_START),       # cross_n (alpha)
         np.full(N_CROSS, 0.5),           # cross_S (gamma)
         np.full(N_CROSS, 0.5),           # cross_a (adstock)
-        [np.clip(0.5, lo, hi) for lo, hi in price_ls_bounds] if N_PRICE else [],
-        np.full(N_PRICE, -0.01),
+        price_init,
         [0.0] if USE_ORGANIC_DRIFT else [],
         [max(df[g["TARGET_COL"]].std() * 0.3, 1e-3)],
     ])
@@ -224,7 +225,6 @@ def _build_theta0_and_bounds(df, g):
         [(A_LO, A_HI)] * N_CROSS +       # cross_n (alpha)
         [(H_LO, H_HI)] * N_CROSS +       # cross_S (gamma)
         [(H_LO, H_HI)] * N_CROSS +       # cross_a (adstock)
-        price_ls_bounds +                # Ls_price
         [(None, 0)] * N_PRICE +          # delta_price
         ([(-1.0, 1.0)] if USE_ORGANIC_DRIFT else []) +
         [(1e-3, None)]                   # sigma_y

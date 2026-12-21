@@ -179,25 +179,12 @@ def render_per_channel_bounds(channel_cols, comp_cols, key_prefix, df,
         st.info("Select media channels in Section A first.")
 
     # ── Price columns ──────────────────────────────────────────────
+    # No carryover on price, so there is no persistence setting to bound.
     if price_cols:
         st.markdown("#### Price Variables")
+        st.caption("Price has a same-period effect only (no carryover), so there is nothing to set here.")
         for col in price_cols:
-            vals    = df[col][df[col] > 0] if col in df.columns else pd.Series([1.0])
-            col_med = float(vals.median()) if len(vals) > 0 else 1.0
-            col_max = float(vals.max())    if len(vals) > 0 else 1.0
-            with st.expander(f"💲 {col}", expanded=False):
-                st.caption(f"📊 median: **{col_med:,.2f}** · max: **{col_max:,.2f}**")
-                bounds[col] = {}
-                st.markdown("**Beta Persistence (Ls_price)**")
-                pc1, pc2 = st.columns(2)
-                with pc1:
-                    p_ls_lo = st.number_input("Ls min", 0.0, 1.0, 0.2, 0.01,
-                                               key=f"{key_prefix}p_ls_lo_{col}")
-                with pc2:
-                    p_ls_hi = st.number_input("Ls max", 0.0, 1.0, 0.8, 0.01,
-                                               key=f"{key_prefix}p_ls_hi_{col}")
-                bounds[col]["ls"] = (p_ls_lo, p_ls_hi)
-                st.caption(f"✅ Bounds set for: {', '.join(bounds[col].keys())}")
+            bounds[col] = {}
 
     # ── Non-media / control columns ────────────────────────────────
     if nonmedia_cols:

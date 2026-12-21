@@ -457,6 +457,36 @@ def _make_response_curve_fig(sel, idx, df, res, g, params, x_max_pct=150,
     return fig_rc, beta_med, beta_p25, beta_p75, n_v, S_v
 
 
+def _render_beta_charts(df, res, kp):
+    """One line chart per beta (smoothed state), two per row, each on its own scale."""
+    betas = build_betas_df(res, df).drop(columns="Period")
+    betas = betas.drop(columns=[c for c in betas.columns if c == "Beta_Intercept"])  # shown in section C
+    if betas.shape[1] == 0:
+        st.info("This model has no beta coefficients.")
+        return
+
+    x, x_title = np.arange(len(df)), "Period"
+    for c in df.columns:
+        if pd.api.types.is_datetime64_any_dtype(df[c]) or "date" in str(c).lower():
+            dates = pd.to_datetime(df[c], errors="coerce")
+            if dates.notna().all():
+                x, x_title = dates, str(c)
+                break
+
+    names = list(betas.columns)
+    picked = st.multiselect("Betas to show", names, default=names, key=f"{kp}beta_pick",
+                            format_func=lambda n: n.removeprefix("Beta_"))
+    cols = st.columns(2)
+    for i, name in enumerate(picked):
+        label = name.removeprefix("Beta_")
+        fig = go.Figure(go.Scatter(x=x, y=betas[name], mode="lines", name=label))
+        fig.update_layout(title=label, height=300, template="plotly_white",
+                          xaxis_title=x_title, yaxis_title="Beta",
+                          margin=dict(l=10, r=10, t=45, b=10))
+        fig.update_yaxes(exponentformat="e")
+        cols[i % 2].plotly_chart(fig, use_container_width=True, key=f"{kp}beta_{name}")
+
+
 def render_full_results(df, config, res, target, key_prefix="", pcb_key="per_channel_bounds"):
     """The full Results & ROI Analytics body (sections A-I). Called by
     Tab 7 for the officially-saved model, and by Tab 8 after every refit
@@ -546,6 +576,9 @@ def render_full_results(df, config, res, target, key_prefix="", pcb_key="per_cha
     fig_int.update_layout(height=340, template="plotly_white",
                            title="Smoothed Intercept (Base Demand) Over Time")
     st.plotly_chart(fig_int, use_container_width=True, key=f"{kp}fig_int")
+
+    st.markdown("### C2 · Beta Coefficients Over Time")
+    _render_beta_charts(df, res, kp)
 
     st.markdown("### D · Residual Diagnostics")
     col_a, col_b = st.columns(2)

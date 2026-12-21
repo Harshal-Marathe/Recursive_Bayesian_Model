@@ -339,7 +339,6 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
 
     for i, col in enumerate(PRICE_COLS):
         param_rows += [
-            {"Category":"Price","Variable":col,"Parameter":"Ls_price",  "Value":params["Ls_price"][i]},
             {"Category":"Price","Variable":col,"Parameter":"Delta_price","Value":params["delta_price"][i]},
         ]
     for k, (tgt, src) in enumerate(g["CROSS_MEDIA_PAIRS"]):

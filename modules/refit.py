@@ -57,7 +57,6 @@ ROLE_PARAM_BLOCK = {
     ("comp_media", "hill_n"): "n_comp", ("comp_media", "transform_n"): "n_comp",
     ("comp_media", "hill_s"): "S_comp", ("comp_media", "hill_adstock"): "a_comp",
     ("comp_media", "adstock_shape"): "adstock_shape", ("comp_media", "adstock_scale"): "adstock_scale",
-    ("price", "ls"): "Ls_price",
     ("non_media", "ls"): "Ls_own_nonmedia",
     ("non_media", "adstock_shape"): "adstock_shape", ("non_media", "adstock_scale"): "adstock_scale",
     ("comp_nonmedia", "ls"): "Ls_comp_nonmedia",
@@ -150,7 +149,7 @@ _BLOCK_TO_GKEY = {
     "Ls_comp": "COMP_MEDIA_COLS", "delta_comp": "COMP_MEDIA_COLS",
     "n_comp": "COMP_MEDIA_COLS", "S_comp": "COMP_MEDIA_COLS",
     "a_comp": "COMP_MEDIA_COLS",
-    "Ls_price": "PRICE_COLS", "delta_price": "PRICE_COLS",
+    "delta_price": "PRICE_COLS",
 }
 
 
@@ -209,7 +208,6 @@ def _block_slices(g: dict):
     add("cross_n", N_CROSS, pairs=g["CROSS_MEDIA_PAIRS"])
     add("cross_S", N_CROSS, pairs=g["CROSS_MEDIA_PAIRS"])
     add("cross_a", N_CROSS, pairs=g["CROSS_MEDIA_PAIRS"])
-    add("Ls_price", N_PRICE, cols=g["PRICE_COLS"])
     add("delta_price", N_PRICE, cols=g["PRICE_COLS"])
     if USE_ORGANIC_DRIFT:
         add("mu", 1, scalar=True)
@@ -378,8 +376,7 @@ def editable_params_for_role(role, g, col=None):
                       ("adstock_scale", "Adstock scale (λ)", False)]
         return specs
     if role == "price":
-        return [("Ls_price", "Beta persistence (Ls_price)", True),
-                ("delta_price", "Delta_price", False)]
+        return [("delta_price", "Delta_price", False)]
     if role == "non_media":
         specs = [("Ls_own_nonmedia", "Beta persistence (Ls)", True),
                  ("delta_own_nonmedia", "Delta", False)]

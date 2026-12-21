@@ -248,7 +248,6 @@ def unpack_theta(theta, g: dict):
     cross_a     = theta[idx:idx+N_CROSS]; idx += N_CROSS
 
     # ── Price ─────────────────────────────────────────────────────────
-    Ls_price    = theta[idx:idx+N_PRICE]; idx += N_PRICE
     delta_price = theta[idx:idx+N_PRICE]; idx += N_PRICE
 
     # ── Organic drift ─────────────────────────────────────────────────
@@ -269,6 +268,6 @@ def unpack_theta(theta, g: dict):
         cross_delta=cross_delta, cross_n=cross_n, cross_S=cross_S, cross_a=cross_a,
         delta_own_nonmedia=delta_own_nonmedia, delta_comp_nonmedia=delta_comp_nonmedia,
         Ls_own_nonmedia=Ls_own_nonmedia, Ls_comp_nonmedia=Ls_comp_nonmedia,
-        Ls_price=Ls_price, delta_price=delta_price,
+        delta_price=delta_price,
         mu=mu, sigma_y=sigma_y,
     )

@@ -248,7 +248,7 @@ def _build_transition_matrix(g, params):
     for d in range(N_DUMMIES):
         idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+d; Tmat[idx, idx] = 0.98
     for p in range(N_PRICE):
-        idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p; Tmat[idx, idx] = params["Ls_price"][p]
+        idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p; Tmat[idx, idx] = 0.0   # price: no carryover
     return Tmat
 
 
@@ -312,7 +312,7 @@ def _build_process_noise(df, g):
         Q[idx, idx] = _beta_q(col)
     for p, col in enumerate(g["PRICE_COLS"]):
         idx = 1 + N_MEDIA + N_COMP + N_OWN_NONMEDIA + N_COMP_NONMEDIA + p
-        Q[idx, idx] = _beta_q(col)
+        Q[idx, idx] = 1e-12   # price: no period-to-period drift (kept >0 so P_pred stays invertible)
 
     for d in range(N_DUMMIES):
         idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+d; Q[idx, idx] = 5e-3
@@ -544,12 +544,15 @@ def _initial_state(df, g, params, pc):
     for k, col in enumerate(COMP_NONMEDIA_COLS):
         x0[1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+k] = g["INITIAL_COMP_NONMEDIA_BETAS"].get(col, -0.01)
     for p, col in enumerate(PRICE_COLS):
-        x0[1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p] = g["INITIAL_PRICE_BETA"].get(col, -0.1)
+        x0[1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p] = min(params["delta_price"][p], -1e-8)
 
     target_var = float(np.var(df[TARGET_COL].values))
     base_var   = max(target_var, 1e-6)
     P0 = np.eye(dim) * base_var
     P0[0, 0] = base_var * 4.0
+    for p in range(len(PRICE_COLS)):
+        si = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p
+        P0[si, si] = 1e-12
     return x0, P0
 
 
@@ -617,8 +620,8 @@ def _predict_step(t, x_prev, df, pc):
     # ── Price ─────────────────────────────────────────────────
     for p, col in enumerate(PRICE_COLS):
         si = 1+N_MEDIA+N_COMP+pc["N_OWN_NONMEDIA"]+pc["N_COMP_NONMEDIA"]+p
-        x_p[si] += params["delta_price"][p] * pc["price_vals"][col][t]
-        x_p[si]  = min(x_p[si], -1e-8)
+        # Same-period effect only: beta_t = delta_price (contribution = delta_price * price_t)
+        x_p[si]  = min(params["delta_price"][p], -1e-8)
 
     # ── Intercept boost ───────────────────────────────────────
     # I0 is 0.0 in "carryover" mode (dynamics fully covered by Tmat[0,0] =
