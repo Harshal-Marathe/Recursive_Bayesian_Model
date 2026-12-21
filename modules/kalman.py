@@ -550,6 +550,11 @@ def _initial_state(df, g, params, pc):
     base_var   = max(target_var, 1e-6)
     P0 = np.eye(dim) * base_var
     P0[0, 0] = base_var * 4.0
+    # Media / non-media betas start only as uncertain as one period of their own
+    # drift. A huge starting variance lets the backward (RTS) smoother blow up the
+    # first fitted values. Dummies keep the wide prior so they can learn a spike.
+    for i in range(1, 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA):
+        P0[i, i] = pc["Q"][i, i]
     for p in range(len(PRICE_COLS)):
         si = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p
         P0[si, si] = 1e-12
