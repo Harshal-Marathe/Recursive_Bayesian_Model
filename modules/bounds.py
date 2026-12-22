@@ -153,7 +153,7 @@ def _build_theta0_and_bounds(df, g):
     # beta_t = Ls * beta_{t-1} + delta * Hill(x_t). Set Ls bounds to (0, 0) for no carryover.
     own_nm_ls_bounds  = [_b(c, "ls", 0.2, 0.8) for c in g["OWN_NONMEDIA_COLS"]]
     comp_nm_ls_bounds = [_b(c, "ls", 0.2, 0.8) for c in g["COMP_NONMEDIA_COLS"]]
-    price_ls_bounds   = [_b(c, "ls", 0.2, 0.8) for c in g["PRICE_COLS"]]
+    price_ls_bounds   = [_b(c, "ls", 0, 0) for c in g["PRICE_COLS"]]
     own_nm_n_bounds   = [_hb(c, "hill_n", A_LO, A_HI) for c in g["OWN_NONMEDIA_COLS"]]
     own_nm_s_bounds   = [_hb(c, "hill_s") for c in g["OWN_NONMEDIA_COLS"]]
     comp_nm_n_bounds  = [_hb(c, "hill_n", A_LO, A_HI) for c in g["COMP_NONMEDIA_COLS"]]
