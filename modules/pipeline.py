@@ -228,6 +228,7 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
 
     synergy_rows = []
     for k, (tgt, src) in enumerate(g["CROSS_MEDIA_PAIRS"]):
+        _is_d = bool(g.get("CROSS_IS_DUMMY", [False] * g["N_CROSS"])[k])
         col_name = f"Synergy_{tgt}_from_{src}"
         total_synergy = float(contrib_df[col_name].sum())
         tgt_total = (contrib_df[f"ShortTerm_{tgt}"].sum()
@@ -237,10 +238,11 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
             "Target Channel": tgt,
             "Total Synergy Contribution": total_synergy,
             "Avg Synergy / Period": float(contrib_df[col_name].mean()),
+            "Source Transform": "none (0/1 indicator)" if _is_d else "Hill",
             "Cross Delta": float(params["cross_delta"][k]),
-            "Cross Hill alpha": float(params["cross_n"][k]),
-            "Cross Hill gamma": float(params["cross_S"][k]),
-            "Cross Hill adstock": float(params["cross_a"][k]),
+            "Cross Hill alpha": np.nan if _is_d else float(params["cross_n"][k]),
+            "Cross Hill gamma": np.nan if _is_d else float(params["cross_S"][k]),
+            "Cross Hill adstock": np.nan if _is_d else float(params["cross_a"][k]),
             "Share of Target's Total Contrib (%)": (
                 round(100 * total_synergy / tgt_total, 2)
                 if tgt_total and tgt_total != 0 and not np.isnan(tgt_total) else np.nan
@@ -315,6 +317,7 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
 
     for k, col in enumerate(g["OWN_NONMEDIA_COLS"]):
         param_rows += [
+            {"Category":"NonMedia","Variable":col,"Parameter":"Ls",    "Value":params["Ls_own_nonmedia"][k]},
             {"Category":"NonMedia","Variable":col,"Parameter":"Delta", "Value":params["delta_own_nonmedia"][k]},
             {"Category":"NonMedia","Variable":col,"Parameter":"Hill alpha", "Value":params["n_own_nm"][k]},
             {"Category":"NonMedia","Variable":col,"Parameter":"Hill gamma", "Value":params["S_own_nm"][k]},
@@ -322,6 +325,7 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
 
     for k, col in enumerate(g["COMP_NONMEDIA_COLS"]):
         param_rows += [
+            {"Category":"CompNonMedia","Variable":col,"Parameter":"Ls_comp_nonmedia",    "Value":params["Ls_comp_nonmedia"][k]},
             {"Category":"CompNonMedia","Variable":col,"Parameter":"Delta_comp_nonmedia", "Value":params["delta_comp_nonmedia"][k]},
             {"Category":"CompNonMedia","Variable":col,"Parameter":"Hill alpha", "Value":params["n_comp_nm"][k]},
             {"Category":"CompNonMedia","Variable":col,"Parameter":"Hill gamma", "Value":params["S_comp_nm"][k]},
@@ -329,6 +333,7 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
 
     for i, col in enumerate(PRICE_COLS):
         param_rows += [
+            {"Category":"Price","Variable":col,"Parameter":"Ls_price","Value":params["Ls_price"][i]},
             {"Category":"Price","Variable":col,"Parameter":"Delta_price","Value":params["delta_price"][i]},
             {"Category":"Price","Variable":col,"Parameter":"Hill alpha","Value":params["n_price"][i]},
             {"Category":"Price","Variable":col,"Parameter":"Hill gamma","Value":params["S_price"][i]},
@@ -337,10 +342,13 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
         pair_label = f"{src}→{tgt}"
         param_rows += [
             {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Delta", "Value":params["cross_delta"][k]},
-            {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Hill alpha","Value":params["cross_n"][k]},
-            {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Hill gamma","Value":params["cross_S"][k]},
-            {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Hill adstock","Value":params["cross_a"][k]},
         ]
+        if not g.get("CROSS_IS_DUMMY", [False] * g["N_CROSS"])[k]:
+            param_rows += [
+                {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Hill alpha","Value":params["cross_n"][k]},
+                {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Hill gamma","Value":params["cross_S"][k]},
+                {"Category":"Synergy","Variable":pair_label,"Parameter":"Cross Hill adstock","Value":params["cross_a"][k]},
+            ]
     if g.get("INTERCEPT_DYNAMICS_TYPE", "carryover") == "simple":
         param_rows.append({"Category":"Global","Variable":"Intercept","Parameter":"I0",     "Value":params.get("I0", 0.0)})
     else:
@@ -506,6 +514,7 @@ def run_multi_dependent_pipeline(df_full, config, max_iter, method, ng_cfg=None)
     config_2["price"]           = config.get("price_2", config["price"])
     config_2["use_price"]       = config.get("use_price_2", config["use_price"])
     config_2["cross_media_map"] = config.get("cross_media_map_2", config["cross_media_map"])
+    config_2["cross_dummy_map"] = config.get("cross_dummy_map_2", config.get("cross_dummy_map", {}))
     config_2["positive_beta_cols"] = config.get("positive_beta_cols_2", config["positive_beta_cols"])
     config_2["negative_beta_cols"] = config.get("negative_beta_cols_2", config["negative_beta_cols"])
     # Spike/outlier impulse dummies (see modules/spike_dummies.py /
@@ -795,6 +804,7 @@ def run_chained_dependent_pipeline(df_full, config, max_iter, method, ng_cfg=Non
     config_2["price"]           = config.get("price_2", config["price"])
     config_2["use_price"]       = config.get("use_price_2", config["use_price"])
     config_2["cross_media_map"] = config.get("cross_media_map_2", config["cross_media_map"])
+    config_2["cross_dummy_map"] = config.get("cross_dummy_map_2", config.get("cross_dummy_map", {}))
     config_2["positive_beta_cols"] = config.get("positive_beta_cols_2", config["positive_beta_cols"])
     config_2["negative_beta_cols"] = config.get("negative_beta_cols_2", config["negative_beta_cols"])
     # See the identical note in run_multi_dependent_pipeline above — Dep 2

@@ -241,14 +241,14 @@ def _build_transition_matrix(g, params):
         Tmat[idx, idx] = 0.0 if ADSTOCK_MAP.get(col) == "weibull" else params["Ls_comp"][j]
     for k, col in enumerate(g["OWN_NONMEDIA_COLS"]):
         idx = 1+N_MEDIA+N_COMP+k
-        Tmat[idx, idx] = 0.0   # own non-media: no carryover
+        Tmat[idx, idx] = params["Ls_own_nonmedia"][k]
     for k, col in enumerate(g["COMP_NONMEDIA_COLS"]):
         idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+k
-        Tmat[idx, idx] = 0.0   # competitor non-media: no carryover
+        Tmat[idx, idx] = params["Ls_comp_nonmedia"][k]
     for d in range(N_DUMMIES):
         idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+d; Tmat[idx, idx] = 0.98
     for p in range(N_PRICE):
-        idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p; Tmat[idx, idx] = 0.0   # price: no carryover
+        idx = 1+N_MEDIA+N_COMP+N_OWN_NONMEDIA+N_COMP_NONMEDIA+p; Tmat[idx, idx] = params["Ls_price"][p]
     return Tmat
 
 
@@ -304,8 +304,8 @@ def _build_process_noise(df, g):
         Q[i + 1, i + 1] = _beta_q(col)
     for j, col in enumerate(g["COMP_MEDIA_COLS"]):
         Q[1 + N_MEDIA + j, 1 + N_MEDIA + j] = _beta_q(col)
-    # Own / competitor non-media: beta_t = delta * Hill(x_t) exactly (no drift,
-    # no carryover); kept >0 so P_pred stays invertible.
+    # Own / competitor non-media: beta_t = Ls*beta_{t-1} + delta*Hill(x_t), deterministic
+    # (no extra drift); kept >0 so P_pred stays invertible.
     for k, col in enumerate(g["OWN_NONMEDIA_COLS"]):
         idx = 1 + N_MEDIA + N_COMP + k
         Q[idx, idx] = 1e-12
@@ -424,7 +424,7 @@ def _prepare_equation(df, g, params, static_cache=None):
         for i, c in enumerate(MEDIA_COLS)
     ], axis=1) if MEDIA_COLS else np.zeros((T_len, 0))
 
-    # No-carryover Hill terms: beta_t = delta * Hill(x_t; alpha, gamma) with
+    # Hill terms: beta_t = Ls*beta_{t-1} + delta * Hill(x_t; alpha, gamma) with
     # Hill(x) = x^a / (x^a + (gamma * max x)^a) and no adstock.
     own_nm_hill = np.stack([
         hill_adstock_vec(own_nonmedia_vals[c], 0.0, params["n_own_nm"][k], params["S_own_nm"][k])
@@ -453,7 +453,12 @@ def _prepare_equation(df, g, params, static_cache=None):
     # adstocking the source on top of that would carry its effect over
     # twice. Decided per the SOURCE channel's own adstock choice.
     transformed_cross = np.zeros((T_len, N_CROSS))
+    _cross_is_dummy = g.get("CROSS_IS_DUMMY", [False] * N_CROSS)
     for k, (tgt, src) in enumerate(CROSS_MEDIA_PAIRS):
+        if _cross_is_dummy[k]:
+            # 0/1 indicator source: enters as delta * x, no transformation at all
+            transformed_cross[:, k] = df[src].values.astype(float)
+            continue
         src_series = adstocked_media[src] if ADSTOCK_MAP.get(src) == "weibull" else df[src].values.astype(float)
         transformed_cross[:, k] = hill_adstock_vec(
             src_series, params["cross_a"][k], params["cross_n"][k], params["cross_S"][k])
@@ -629,20 +634,22 @@ def _predict_step(t, x_prev, df, pc):
     # is 0 for any channel left on instant adstock.
     for k, col in enumerate(OWN_NONMEDIA_COLS):
         si = 1+N_MEDIA+N_COMP+k
-        x_p[si] = params["delta_own_nonmedia"][k] * pc["own_nm_hill"][t, k]   # no carryover
+        x_p[si] += params["delta_own_nonmedia"][k] * pc["own_nm_hill"][t, k]
         if col in positive_cols:
             x_p[si] = max(x_p[si], 1e-8)
 
     # ── Competitor non-media ──────────────────────────────────
     for k, col in enumerate(COMP_NONMEDIA_COLS):
         si = 1+N_MEDIA+N_COMP+pc["N_OWN_NONMEDIA"]+k
-        x_p[si]  = min(params["delta_comp_nonmedia"][k] * pc["comp_nm_hill"][t, k], -1e-8)
+        x_p[si] += params["delta_comp_nonmedia"][k] * pc["comp_nm_hill"][t, k]
+        x_p[si]  = min(x_p[si], -1e-8)
 
     # ── Price ─────────────────────────────────────────────────
     for p, col in enumerate(PRICE_COLS):
         si = 1+N_MEDIA+N_COMP+pc["N_OWN_NONMEDIA"]+pc["N_COMP_NONMEDIA"]+p
-        # No carryover: beta_t = delta_price * Hill(price_t)
-        x_p[si]  = min(params["delta_price"][p] * pc["price_hill"][t, p], -1e-8)
+        # beta_t = Ls_price * beta_{t-1} + delta_price * Hill(price_t)
+        x_p[si] += params["delta_price"][p] * pc["price_hill"][t, p]
+        x_p[si]  = min(x_p[si], -1e-8)
 
     # ── Intercept boost ───────────────────────────────────────
     # I0 is 0.0 in "carryover" mode (dynamics fully covered by Tmat[0,0] =

@@ -35,8 +35,7 @@ def _make_globals(cfg: dict):
     # becomes the default for any channel not explicitly listed in the map.
     legacy_default = cfg.get("adstock_type", "instant")
     _raw_adstock_map = cfg.get("adstock_map", {}) or {}
-    # Non-media (own / competitor) and price have no adstock or carryover at all:
-    # beta_t = delta * Hill(x_t). Only media channels can carry over.
+    # Non-media (own / competitor) and price carry over through Ls only (no Weibull option).
     _adstock_eligible = list(g["MEDIA_COLS"]) + list(g["COMP_MEDIA_COLS"])
     g["ADSTOCK_MAP"] = {
         col: _raw_adstock_map.get(col, legacy_default)
@@ -156,6 +155,17 @@ def _make_globals(cfg: dict):
         for tgt, srcs in g["CROSS_MEDIA_MAP"].items()
         for src in srcs
     ]
+    # Indicator (0/1) synergy sources, e.g. a "program launched" dummy: entered into the
+    # target's beta as delta * x with NO transformation (no Hill, no adstock).
+    _n_media_pairs = len(g["CROSS_MEDIA_PAIRS"])
+    _dummy_pairs = [
+        (tgt, src)
+        for tgt, srcs in (cfg.get("cross_dummy_map", {}) or {}).items()
+        if tgt in g["MEDIA_COLS"]
+        for src in srcs
+    ]
+    g["CROSS_MEDIA_PAIRS"] = g["CROSS_MEDIA_PAIRS"] + _dummy_pairs
+    g["CROSS_IS_DUMMY"] = [False] * _n_media_pairs + [True] * len(_dummy_pairs)
     g["N_CROSS"] = len(g["CROSS_MEDIA_PAIRS"])
 
     g["INITIAL_MEDIA_BETAS"]         = cfg.get("initial_media_betas", {})
@@ -228,7 +238,9 @@ def unpack_theta(theta, g: dict):
     adstock_lambda = np.zeros(N_ADSTOCK)  # unused; kept only for legacy display code
 
     # ── Non-media / organic ───────────────────────────────────────────
-    # No carryover: beta_t = delta * Hill(x_t; alpha, gamma)
+    # beta_t = Ls * beta_{t-1} + delta * Hill(x_t; alpha, gamma)   (Ls pinned to 0 => no carryover)
+    Ls_own_nonmedia     = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA
+    Ls_comp_nonmedia    = theta[idx:idx+N_COMP_NONMEDIA]; idx += N_COMP_NONMEDIA
     delta_own_nonmedia  = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA
     delta_comp_nonmedia = theta[idx:idx+N_COMP_NONMEDIA]; idx += N_COMP_NONMEDIA
     n_own_nm  = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA    # Hill alpha
@@ -250,6 +262,7 @@ def unpack_theta(theta, g: dict):
     cross_a     = theta[idx:idx+N_CROSS]; idx += N_CROSS
 
     # ── Price ─────────────────────────────────────────────────────────
+    Ls_price    = theta[idx:idx+N_PRICE]; idx += N_PRICE
     delta_price = theta[idx:idx+N_PRICE]; idx += N_PRICE
     n_price     = theta[idx:idx+N_PRICE]; idx += N_PRICE    # Hill alpha
     S_price     = theta[idx:idx+N_PRICE]; idx += N_PRICE    # Hill gamma
@@ -271,6 +284,7 @@ def unpack_theta(theta, g: dict):
         Ls_comp=Ls_comp, delta_comp=delta_comp, n_comp=n_comp, S_comp=S_comp, a_comp=a_comp,
         cross_delta=cross_delta, cross_n=cross_n, cross_S=cross_S, cross_a=cross_a,
         delta_own_nonmedia=delta_own_nonmedia, delta_comp_nonmedia=delta_comp_nonmedia,
+        Ls_own_nonmedia=Ls_own_nonmedia, Ls_comp_nonmedia=Ls_comp_nonmedia, Ls_price=Ls_price,
         n_own_nm=n_own_nm, S_own_nm=S_own_nm, n_comp_nm=n_comp_nm, S_comp_nm=S_comp_nm,
         n_price=n_price, S_price=S_price,
         delta_price=delta_price,

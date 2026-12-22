@@ -150,7 +150,10 @@ def _build_theta0_and_bounds(df, g):
         adstock_bounds = []
 
     # ── Non-media / organic ───────────────────────────────────────────
-    # No carryover: beta_t = delta * Hill(x_t). Hill alpha / gamma per variable.
+    # beta_t = Ls * beta_{t-1} + delta * Hill(x_t). Set Ls bounds to (0, 0) for no carryover.
+    own_nm_ls_bounds  = [_b(c, "ls", 0.2, 0.8) for c in g["OWN_NONMEDIA_COLS"]]
+    comp_nm_ls_bounds = [_b(c, "ls", 0.2, 0.8) for c in g["COMP_NONMEDIA_COLS"]]
+    price_ls_bounds   = [_b(c, "ls", 0.2, 0.8) for c in g["PRICE_COLS"]]
     own_nm_n_bounds   = [_hb(c, "hill_n", A_LO, A_HI) for c in g["OWN_NONMEDIA_COLS"]]
     own_nm_s_bounds   = [_hb(c, "hill_s") for c in g["OWN_NONMEDIA_COLS"]]
     comp_nm_n_bounds  = [_hb(c, "hill_n", A_LO, A_HI) for c in g["COMP_NONMEDIA_COLS"]]
@@ -174,6 +177,8 @@ def _build_theta0_and_bounds(df, g):
     y_mean = float(np.mean(np.abs(df[g["TARGET_COL"]])))
     price_init = [-0.1 * y_mean / max(float(np.mean(np.abs(df[c]))), 1e-9) for c in g["PRICE_COLS"]]
 
+    _cross_dummy = list(g.get("CROSS_IS_DUMMY", [False] * N_CROSS))
+
     # ── theta0 assembly ───────────────────────────────────────────────
     theta0 = np.concatenate([
         ls_init,
@@ -187,6 +192,8 @@ def _build_theta0_and_bounds(df, g):
         S_int_init,
         a_int_init,
         adstock_init,
+        [np.clip(0.5, lo, hi) for lo, hi in own_nm_ls_bounds],
+        [np.clip(0.5, lo, hi) for lo, hi in comp_nm_ls_bounds],
         own_nm_delta_init if N_OWN_NONMEDIA else [],
         np.full(N_COMP_NONMEDIA, -0.01),
         [_mid(b, A_START) for b in own_nm_n_bounds],
@@ -202,6 +209,7 @@ def _build_theta0_and_bounds(df, g):
         np.full(N_CROSS, A_START),       # cross_n (alpha)
         np.full(N_CROSS, 0.5),           # cross_S (gamma)
         np.full(N_CROSS, 0.5),           # cross_a (adstock)
+        [np.clip(0.5, lo, hi) for lo, hi in price_ls_bounds],
         price_init,
         [_mid(b, A_START) for b in price_n_bounds],
         [_mid(b) for b in price_s_bounds],
@@ -221,6 +229,8 @@ def _build_theta0_and_bounds(df, g):
         S_int_bounds +
         a_int_bounds +
         adstock_bounds +
+        own_nm_ls_bounds +
+        comp_nm_ls_bounds +
         own_nm_delta_bounds +
         comp_nm_delta_bounds +
         own_nm_n_bounds +
@@ -232,10 +242,11 @@ def _build_theta0_and_bounds(df, g):
         n_comp_bounds +
         s_comp_bounds +
         a_comp_bounds +
-        [(0, None)] * N_CROSS +          # cross_delta
-        [(A_LO, A_HI)] * N_CROSS +       # cross_n (alpha)
-        [(H_LO, H_HI)] * N_CROSS +       # cross_S (gamma)
-        [(H_LO, H_HI)] * N_CROSS +       # cross_a (adstock)
+        [(None, None) if d else (0, None) for d in _cross_dummy] +   # cross_delta (dummy: either sign)
+        [(A_START, A_START) if d else (A_LO, A_HI) for d in _cross_dummy] +   # cross_n (alpha); unused for dummies
+        [(0.5, 0.5) if d else (H_LO, H_HI) for d in _cross_dummy] +           # cross_S (gamma); unused for dummies
+        [(0.5, 0.5) if d else (H_LO, H_HI) for d in _cross_dummy] +           # cross_a (adstock); unused for dummies
+        price_ls_bounds +                # Ls_price
         [(None, 0)] * N_PRICE +          # delta_price
         price_n_bounds +                 # Hill alpha (price)
         price_s_bounds +                 # Hill gamma (price)

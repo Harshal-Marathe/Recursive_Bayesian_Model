@@ -11,7 +11,13 @@ import streamlit as st
 
 def _hill_bound_inputs(col, bounds, key_prefix):
     """Hill alpha / gamma ranges for a no-carryover variable (price, non-media)."""
-    st.markdown("**Hill saturation** — β_t = δ · Hill(x_t), no carryover")
+    st.markdown("**Beta persistence (Ls)** — β_t = Ls · β_{t-1} + δ · Hill(x_t)")
+    st.caption("Set Ls min = 0 and Ls max = 0 for **no carryover**.")
+    l1, l2 = st.columns(2)
+    with l1: ls_lo = st.number_input("Ls min", 0.0, 1.0, 0.2, 0.01, key=f"{key_prefix}nm_ls_lo_{col}")
+    with l2: ls_hi = st.number_input("Ls max", 0.0, 1.0, 0.8, 0.01, key=f"{key_prefix}nm_ls_hi_{col}")
+    bounds[col]["ls"] = (ls_lo, ls_hi)
+    st.markdown("**Hill saturation** — range of alpha (shape) and gamma (half-saturation)")
     h1, h2, h3, h4 = st.columns(4)
     with h1: n_lo = st.number_input("alpha min", 0.5, 3.0, 0.5, 0.1, key=f"{key_prefix}nmh_nlo_{col}")
     with h2: n_hi = st.number_input("alpha max", 0.5, 3.0, 3.0, 0.1, key=f"{key_prefix}nmh_nhi_{col}")
@@ -193,7 +199,7 @@ def render_per_channel_bounds(channel_cols, comp_cols, key_prefix, df,
     # ── Price columns ──────────────────────────────────────────────
     if price_cols:
         st.markdown("#### Price Variables")
-        st.caption("No carryover: β_t = δ · Hill(price_t). Set the saturation ranges below.")
+        st.caption("β_t = Ls · β_{t-1} + δ · Hill(price_t). Set Ls min = max = 0 for no carryover.")
         for col in price_cols:
             with st.expander(f"🏷️ {col}", expanded=False):
                 bounds[col] = {}

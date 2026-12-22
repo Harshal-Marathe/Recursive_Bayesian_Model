@@ -456,7 +456,29 @@ def render_tab4():
             if sources:
                 cross_map[tgt] = set(sources)
 
+    # Indicator (0/1) synergy sources, e.g. "program launched": delta * x, NO transformation.
+    _binary_cols = [
+        c for c in df.columns
+        if c not in (target, target2) and pd.api.types.is_numeric_dtype(df[c])
+        and df[c].dropna().isin([0, 1]).all() and df[c].nunique() == 2
+    ]
+    cross_dummy_map = {}
+    if media and _binary_cols:
+        st.markdown("#### Indicator (0/1) synergy — no transformation")
+        info(
+            "A 0/1 column (e.g. a program-launch dummy) can shift a channel's effectiveness: "
+            "<b>β_t = Ls·β_(t-1) + δ·Hill(x_t) + … + δ_k · dummy_t</b>. The dummy is used "
+            "exactly as it is (no Hill, no adstock)."
+        )
+        for tgt in media:
+            _d = safe_multiselect(
+                f"0/1 indicators that shift **{tgt}**",
+                options=_binary_cols, default=[], key=f"crossd_{tgt}")
+            if _d:
+                cross_dummy_map[tgt] = set(_d)
+
     cross_map_2 = dict(cross_map)
+    cross_dummy_map_2 = dict(cross_dummy_map)
     if enable_second_dependent and target2 and different_predictors_2 and media_2:
         st.markdown("#### Cross-media Learning — Dependent 2")
         cross_map_2 = {}
@@ -466,6 +488,14 @@ def render_tab4():
                 options=[m for m in media_2 if m != tgt], default=[], key=f"cross2_{tgt}")
             if sources:
                 cross_map_2[tgt] = set(sources)
+        cross_dummy_map_2 = {}
+        if _binary_cols:
+            for tgt in media_2:
+                _d = safe_multiselect(
+                    f"Dep 2 — 0/1 indicators that shift **{tgt}**",
+                    options=_binary_cols, default=[], key=f"crossd2_{tgt}")
+                if _d:
+                    cross_dummy_map_2[tgt] = set(_d)
 
     st.divider()
 
@@ -486,8 +516,9 @@ def render_tab4():
             "Pick <b>which channels</b> use Delayed (Weibull) adstock and which use "
             "Instant (Nerlove-Arrow) — you're no longer locked into one choice for "
             "the whole model. Any channel not placed in either box below defaults "
-            "to <b>Instant</b>. Price, non-media and competitor non-media variables have <b>no carryover at all</b> "
-            "(β_t = δ · Hill(x_t))."
+            "to <b>Instant</b>. Price, non-media and competitor non-media variables use <b>Instant</b> carryover "
+            "with Hill saturation (β_t = Ls·β_{t-1} + δ·Hill(x_t)); set their Ls bounds to 0–0 "
+            "in the per-channel bounds for no carryover."
         )
         # Non-media, competitor non-media and price never carry over.
         adstock_eligible_cols = list(media) + list(comp_media)
@@ -1004,6 +1035,8 @@ def render_tab4():
                 "intercept_effectors_2": intercept_effectors_2,
                 "cross_media_map": cross_map,
                 "cross_media_map_2": cross_map_2,
+                "cross_dummy_map": cross_dummy_map,
+                "cross_dummy_map_2": cross_dummy_map_2,
                 "different_predictors_2": bool(different_predictors_2),
                 "media_2": media_2,
                 "non_media_2": non_media_2,
