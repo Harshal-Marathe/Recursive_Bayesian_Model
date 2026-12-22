@@ -35,10 +35,9 @@ def _make_globals(cfg: dict):
     # becomes the default for any channel not explicitly listed in the map.
     legacy_default = cfg.get("adstock_type", "instant")
     _raw_adstock_map = cfg.get("adstock_map", {}) or {}
-    _adstock_eligible = (
-        list(g["MEDIA_COLS"]) + list(g["COMP_MEDIA_COLS"]) +
-        list(g["OWN_NONMEDIA_COLS"]) + list(g["COMP_NONMEDIA_COLS"])
-    )
+    # Non-media (own / competitor) and price have no adstock or carryover at all:
+    # beta_t = delta * Hill(x_t). Only media channels can carry over.
+    _adstock_eligible = list(g["MEDIA_COLS"]) + list(g["COMP_MEDIA_COLS"])
     g["ADSTOCK_MAP"] = {
         col: _raw_adstock_map.get(col, legacy_default)
         for col in _adstock_eligible
@@ -229,10 +228,13 @@ def unpack_theta(theta, g: dict):
     adstock_lambda = np.zeros(N_ADSTOCK)  # unused; kept only for legacy display code
 
     # ── Non-media / organic ───────────────────────────────────────────
-    Ls_own_nonmedia     = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA
-    Ls_comp_nonmedia    = theta[idx:idx+N_COMP_NONMEDIA]; idx += N_COMP_NONMEDIA
+    # No carryover: beta_t = delta * Hill(x_t; alpha, gamma)
     delta_own_nonmedia  = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA
     delta_comp_nonmedia = theta[idx:idx+N_COMP_NONMEDIA]; idx += N_COMP_NONMEDIA
+    n_own_nm  = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA    # Hill alpha
+    S_own_nm  = theta[idx:idx+N_OWN_NONMEDIA];  idx += N_OWN_NONMEDIA    # Hill gamma
+    n_comp_nm = theta[idx:idx+N_COMP_NONMEDIA]; idx += N_COMP_NONMEDIA
+    S_comp_nm = theta[idx:idx+N_COMP_NONMEDIA]; idx += N_COMP_NONMEDIA
 
     # ── Competitor media ──────────────────────────────────────────────
     Ls_comp    = theta[idx:idx+N_COMP]; idx += N_COMP
@@ -249,6 +251,8 @@ def unpack_theta(theta, g: dict):
 
     # ── Price ─────────────────────────────────────────────────────────
     delta_price = theta[idx:idx+N_PRICE]; idx += N_PRICE
+    n_price     = theta[idx:idx+N_PRICE]; idx += N_PRICE    # Hill alpha
+    S_price     = theta[idx:idx+N_PRICE]; idx += N_PRICE    # Hill gamma
 
     # ── Organic drift ─────────────────────────────────────────────────
     mu = theta[idx] if USE_ORGANIC_DRIFT else 0.0
@@ -267,7 +271,8 @@ def unpack_theta(theta, g: dict):
         Ls_comp=Ls_comp, delta_comp=delta_comp, n_comp=n_comp, S_comp=S_comp, a_comp=a_comp,
         cross_delta=cross_delta, cross_n=cross_n, cross_S=cross_S, cross_a=cross_a,
         delta_own_nonmedia=delta_own_nonmedia, delta_comp_nonmedia=delta_comp_nonmedia,
-        Ls_own_nonmedia=Ls_own_nonmedia, Ls_comp_nonmedia=Ls_comp_nonmedia,
+        n_own_nm=n_own_nm, S_own_nm=S_own_nm, n_comp_nm=n_comp_nm, S_comp_nm=S_comp_nm,
+        n_price=n_price, S_price=S_price,
         delta_price=delta_price,
         mu=mu, sigma_y=sigma_y,
     )

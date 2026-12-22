@@ -135,6 +135,18 @@ def render_tab5(nevergrad_available: bool):
         col1, _ = st.columns(2)
         with col1: max_iter = st.number_input("Max iterations", 100, 5000, 800, 100)
 
+    _hill_cols = (list(config.get("non_media", [])) + list(config.get("comp_nonmedia", []))
+                  + list(config.get("price", [])))
+    _neg = [c for c in _hill_cols if c in df.columns and (df[c] < 0).any()]
+    if _neg:
+        st.warning(
+            "These price / non-media variables contain negative values: "
+            + ", ".join(f"**{c}**" for c in _neg)
+            + ". Their saturation (Hill) curve is defined only for values ≥ 0, so negative "
+              "periods get no effect from the curve. Consider shifting or rescaling them "
+              "to be non-negative."
+        )
+
     if st.button("🚀 Run RBE MMM", type="primary", use_container_width=True):
         # remembered so the EI refits use the same optimiser setup
         st.session_state.last_fit_settings = {

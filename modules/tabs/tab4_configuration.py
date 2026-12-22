@@ -486,12 +486,11 @@ def render_tab4():
             "Pick <b>which channels</b> use Delayed (Weibull) adstock and which use "
             "Instant (Nerlove-Arrow) — you're no longer locked into one choice for "
             "the whole model. Any channel not placed in either box below defaults "
-            "to <b>Instant</b>. Price variables are always Instant (same-period "
-            "elasticity — no carry-over concept applies)."
+            "to <b>Instant</b>. Price, non-media and competitor non-media variables have <b>no carryover at all</b> "
+            "(β_t = δ · Hill(x_t))."
         )
-        adstock_eligible_cols = (
-            list(media) + list(comp_media) + list(non_media) + list(comp_nonmedia)
-        )
+        # Non-media, competitor non-media and price never carry over.
+        adstock_eligible_cols = list(media) + list(comp_media)
         # Restore any prior per-channel choice (e.g. coming back to this tab)
         # so re-visiting doesn't silently reset everyone to Instant.
         _prev_map = st.session_state.get("cfg_adstock_map", {})

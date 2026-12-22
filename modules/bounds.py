@@ -150,8 +150,13 @@ def _build_theta0_and_bounds(df, g):
         adstock_bounds = []
 
     # ── Non-media / organic ───────────────────────────────────────────
-    own_nm_ls_bounds    = [_b(c, "ls", 0.2, 0.8) for c in g["OWN_NONMEDIA_COLS"]]
-    comp_nm_ls_bounds   = [_b(c, "ls", 0.2, 0.8) for c in g["COMP_NONMEDIA_COLS"]]
+    # No carryover: beta_t = delta * Hill(x_t). Hill alpha / gamma per variable.
+    own_nm_n_bounds   = [_hb(c, "hill_n", A_LO, A_HI) for c in g["OWN_NONMEDIA_COLS"]]
+    own_nm_s_bounds   = [_hb(c, "hill_s") for c in g["OWN_NONMEDIA_COLS"]]
+    comp_nm_n_bounds  = [_hb(c, "hill_n", A_LO, A_HI) for c in g["COMP_NONMEDIA_COLS"]]
+    comp_nm_s_bounds  = [_hb(c, "hill_s") for c in g["COMP_NONMEDIA_COLS"]]
+    price_n_bounds    = [_hb(c, "hill_n", A_LO, A_HI) for c in g["PRICE_COLS"]]
+    price_s_bounds    = [_hb(c, "hill_s") for c in g["PRICE_COLS"]]
     def _nm_delta_bound(col):
         if col in POSITIVE_BETA_COLS: return (0.0, None)
         if col in NEGATIVE_BETA_COLS: return (None, 0.0)
@@ -182,10 +187,12 @@ def _build_theta0_and_bounds(df, g):
         S_int_init,
         a_int_init,
         adstock_init,
-        [np.clip(0.5, lo, hi) for lo, hi in own_nm_ls_bounds] if N_OWN_NONMEDIA else [],
-        [np.clip(0.5, lo, hi) for lo, hi in comp_nm_ls_bounds] if N_COMP_NONMEDIA else [],
         own_nm_delta_init if N_OWN_NONMEDIA else [],
         np.full(N_COMP_NONMEDIA, -0.01),
+        [_mid(b, A_START) for b in own_nm_n_bounds],
+        [_mid(b) for b in own_nm_s_bounds],
+        [_mid(b, A_START) for b in comp_nm_n_bounds],
+        [_mid(b) for b in comp_nm_s_bounds],
         [np.clip(0.5, lo, hi) for lo, hi in ls_comp_bounds] if N_COMP else [],
         np.full(N_COMP, -0.02),   # bound requires (None, 0) — competitor spend must hurt you
         [_mid(b, A_START) for b in n_comp_bounds] if N_COMP else [],
@@ -196,6 +203,8 @@ def _build_theta0_and_bounds(df, g):
         np.full(N_CROSS, 0.5),           # cross_S (gamma)
         np.full(N_CROSS, 0.5),           # cross_a (adstock)
         price_init,
+        [_mid(b, A_START) for b in price_n_bounds],
+        [_mid(b) for b in price_s_bounds],
         [0.0] if USE_ORGANIC_DRIFT else [],
         [max(df[g["TARGET_COL"]].std() * 0.3, 1e-3)],
     ])
@@ -212,10 +221,12 @@ def _build_theta0_and_bounds(df, g):
         S_int_bounds +
         a_int_bounds +
         adstock_bounds +
-        own_nm_ls_bounds +
-        comp_nm_ls_bounds +
         own_nm_delta_bounds +
         comp_nm_delta_bounds +
+        own_nm_n_bounds +
+        own_nm_s_bounds +
+        comp_nm_n_bounds +
+        comp_nm_s_bounds +
         ls_comp_bounds +
         [(None, 0)] * N_COMP +           # delta_comp
         n_comp_bounds +
@@ -226,6 +237,8 @@ def _build_theta0_and_bounds(df, g):
         [(H_LO, H_HI)] * N_CROSS +       # cross_S (gamma)
         [(H_LO, H_HI)] * N_CROSS +       # cross_a (adstock)
         [(None, 0)] * N_PRICE +          # delta_price
+        price_n_bounds +                 # Hill alpha (price)
+        price_s_bounds +                 # Hill gamma (price)
         ([(-1.0, 1.0)] if USE_ORGANIC_DRIFT else []) +
         [(1e-3, None)]                   # sigma_y
     )

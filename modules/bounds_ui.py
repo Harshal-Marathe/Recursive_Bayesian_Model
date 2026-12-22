@@ -9,6 +9,18 @@ import pandas as pd
 import streamlit as st
 
 
+def _hill_bound_inputs(col, bounds, key_prefix):
+    """Hill alpha / gamma ranges for a no-carryover variable (price, non-media)."""
+    st.markdown("**Hill saturation** — β_t = δ · Hill(x_t), no carryover")
+    h1, h2, h3, h4 = st.columns(4)
+    with h1: n_lo = st.number_input("alpha min", 0.5, 3.0, 0.5, 0.1, key=f"{key_prefix}nmh_nlo_{col}")
+    with h2: n_hi = st.number_input("alpha max", 0.5, 3.0, 3.0, 0.1, key=f"{key_prefix}nmh_nhi_{col}")
+    with h3: s_lo = st.number_input("gamma min", 0.1, 0.9, 0.1, 0.05, key=f"{key_prefix}nmh_slo_{col}")
+    with h4: s_hi = st.number_input("gamma max", 0.1, 0.9, 0.9, 0.05, key=f"{key_prefix}nmh_shi_{col}")
+    bounds[col]["hill_n"] = (n_lo, n_hi)
+    bounds[col]["hill_s"] = (s_lo, s_hi)
+
+
 def render_per_channel_bounds(channel_cols, comp_cols, key_prefix, df,
                                use_hill, adstock_map,
                                price_cols=None, nonmedia_cols=None):
@@ -179,12 +191,13 @@ def render_per_channel_bounds(channel_cols, comp_cols, key_prefix, df,
         st.info("Select media channels in Section A first.")
 
     # ── Price columns ──────────────────────────────────────────────
-    # No carryover on price, so there is no persistence setting to bound.
     if price_cols:
         st.markdown("#### Price Variables")
-        st.caption("Price has a same-period effect only (no carryover), so there is nothing to set here.")
+        st.caption("No carryover: β_t = δ · Hill(price_t). Set the saturation ranges below.")
         for col in price_cols:
-            bounds[col] = {}
+            with st.expander(f"🏷️ {col}", expanded=False):
+                bounds[col] = {}
+                _hill_bound_inputs(col, bounds, key_prefix)
 
     # ── Non-media / control columns ────────────────────────────────
     if nonmedia_cols:
@@ -196,41 +209,7 @@ def render_per_channel_bounds(channel_cols, comp_cols, key_prefix, df,
             with st.expander(f"🗂️ {col}", expanded=False):
                 st.caption(f"📊 median: **{col_med:,.2f}** · max: **{col_max:,.2f}**")
                 bounds[col] = {}
-                st.markdown("**Beta Persistence (Ls_nonmedia)**")
-                nm1, nm2 = st.columns(2)
-                with nm1:
-                    nm_ls_lo = st.number_input("Ls min", 0.0, 1.0, 0.2, 0.01,
-                                                key=f"{key_prefix}nm_ls_lo_{col}")
-                with nm2:
-                    nm_ls_hi = st.number_input("Ls max", 0.0, 1.0, 0.8, 0.01,
-                                                key=f"{key_prefix}nm_ls_hi_{col}")
-                bounds[col]["ls"] = (nm_ls_lo, nm_ls_hi)
-                st.divider()
-
-                if _is_weibull(col):
-                    st.markdown("**Weibull Adstock — Shape (k) and Scale (λ)**")
-                    st.caption(
-                        "Shape k controls the weight distribution across lags "
-                        "(k < 1: front-loaded, k = 1: exponential, k > 1: bell-shaped). "
-                        "Scale λ controls how quickly weights decay."
-                    )
-                    nwa1, nwa2, nwa3, nwa4 = st.columns(4)
-                    with nwa1: nwa_klo = st.number_input("k min", 0.01, 10.0, 0.1, 0.1,
-                                                          key=f"{key_prefix}nwa_klo_{col}")
-                    with nwa2: nwa_khi = st.number_input("k max", 0.01, 10.0, 5.0, 0.1,
-                                                          key=f"{key_prefix}nwa_khi_{col}")
-                    with nwa3: nwl_lo  = st.number_input("λ min", 0.01, 10.0, 0.1, 0.1,
-                                                          key=f"{key_prefix}nwl_lo_{col}")
-                    with nwa4: nwl_hi  = st.number_input("λ max", 0.01, 10.0, 5.0, 0.1,
-                                                          key=f"{key_prefix}nwl_hi_{col}")
-                    bounds[col]["adstock_shape"] = (nwa_klo, nwa_khi)
-                    bounds[col]["adstock_scale"] = (nwl_lo,  nwl_hi)
-                else:
-                    st.caption(
-                        "ℹ️ Instant adstock has no separate λ decay parameter — "
-                        "carryover is carried entirely by this channel's **Beta "
-                        "Persistence (Ls)** above."
-                    )
+                _hill_bound_inputs(col, bounds, key_prefix)
                 st.caption(f"✅ Bounds set for: {', '.join(k for k in bounds[col].keys() if not k.startswith('__'))}")
 
     return bounds

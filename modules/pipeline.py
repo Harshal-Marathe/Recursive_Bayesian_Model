@@ -315,31 +315,23 @@ def _postprocess_equation(df_full, g, params, x_smooth, adstocked_media,
 
     for k, col in enumerate(g["OWN_NONMEDIA_COLS"]):
         param_rows += [
-            {"Category":"NonMedia","Variable":col,"Parameter":"Ls",    "Value":params["Ls_own_nonmedia"][k]},
             {"Category":"NonMedia","Variable":col,"Parameter":"Delta", "Value":params["delta_own_nonmedia"][k]},
+            {"Category":"NonMedia","Variable":col,"Parameter":"Hill alpha", "Value":params["n_own_nm"][k]},
+            {"Category":"NonMedia","Variable":col,"Parameter":"Hill gamma", "Value":params["S_own_nm"][k]},
         ]
-        if ADSTOCK_MAP.get(col) == "weibull" and col in ADSTOCK_IDX:
-            ai = ADSTOCK_IDX[col]
-            param_rows += [
-                {"Category":"NonMedia","Variable":col,"Parameter":"Adstock shape k","Value":params["adstock_shape"][ai]},
-                {"Category":"NonMedia","Variable":col,"Parameter":"Adstock scale λ","Value":params["adstock_scale"][ai]},
-            ]
 
     for k, col in enumerate(g["COMP_NONMEDIA_COLS"]):
         param_rows += [
-            {"Category":"CompNonMedia","Variable":col,"Parameter":"Ls_comp_nonmedia",    "Value":params["Ls_comp_nonmedia"][k]},
             {"Category":"CompNonMedia","Variable":col,"Parameter":"Delta_comp_nonmedia", "Value":params["delta_comp_nonmedia"][k]},
+            {"Category":"CompNonMedia","Variable":col,"Parameter":"Hill alpha", "Value":params["n_comp_nm"][k]},
+            {"Category":"CompNonMedia","Variable":col,"Parameter":"Hill gamma", "Value":params["S_comp_nm"][k]},
         ]
-        if ADSTOCK_MAP.get(col) == "weibull" and col in ADSTOCK_IDX:
-            ai = ADSTOCK_IDX[col]
-            param_rows += [
-                {"Category":"CompNonMedia","Variable":col,"Parameter":"Adstock shape k","Value":params["adstock_shape"][ai]},
-                {"Category":"CompNonMedia","Variable":col,"Parameter":"Adstock scale λ","Value":params["adstock_scale"][ai]},
-            ]
 
     for i, col in enumerate(PRICE_COLS):
         param_rows += [
             {"Category":"Price","Variable":col,"Parameter":"Delta_price","Value":params["delta_price"][i]},
+            {"Category":"Price","Variable":col,"Parameter":"Hill alpha","Value":params["n_price"][i]},
+            {"Category":"Price","Variable":col,"Parameter":"Hill gamma","Value":params["S_price"][i]},
         ]
     for k, (tgt, src) in enumerate(g["CROSS_MEDIA_PAIRS"]):
         pair_label = f"{src}→{tgt}"

@@ -57,9 +57,10 @@ ROLE_PARAM_BLOCK = {
     ("comp_media", "hill_n"): "n_comp", ("comp_media", "transform_n"): "n_comp",
     ("comp_media", "hill_s"): "S_comp", ("comp_media", "hill_adstock"): "a_comp",
     ("comp_media", "adstock_shape"): "adstock_shape", ("comp_media", "adstock_scale"): "adstock_scale",
-    ("non_media", "ls"): "Ls_own_nonmedia",
+    ("non_media", "hill_n"): "n_own_nm", ("non_media", "hill_s"): "S_own_nm",
     ("non_media", "adstock_shape"): "adstock_shape", ("non_media", "adstock_scale"): "adstock_scale",
-    ("comp_nonmedia", "ls"): "Ls_comp_nonmedia",
+    ("comp_nonmedia", "hill_n"): "n_comp_nm", ("comp_nonmedia", "hill_s"): "S_comp_nm",
+    ("price", "hill_n"): "n_price", ("price", "hill_s"): "S_price",
     ("comp_nonmedia", "adstock_shape"): "adstock_shape", ("comp_nonmedia", "adstock_scale"): "adstock_scale",
 }
 
@@ -144,8 +145,9 @@ _BLOCK_TO_GKEY = {
     "n_params": "MEDIA_COLS", "S_params": "MEDIA_COLS", "a_params": "MEDIA_COLS",
     "gamma": "INTERCEPT_EFFECTORS", "n_intercept": "INTERCEPT_EFFECTORS",
     "S_intercept": "INTERCEPT_EFFECTORS", "a_intercept": "INTERCEPT_EFFECTORS",
-    "Ls_own_nonmedia": "OWN_NONMEDIA_COLS", "delta_own_nonmedia": "OWN_NONMEDIA_COLS",
-    "Ls_comp_nonmedia": "COMP_NONMEDIA_COLS", "delta_comp_nonmedia": "COMP_NONMEDIA_COLS",
+    "delta_own_nonmedia": "OWN_NONMEDIA_COLS", "n_own_nm": "OWN_NONMEDIA_COLS", "S_own_nm": "OWN_NONMEDIA_COLS",
+    "delta_comp_nonmedia": "COMP_NONMEDIA_COLS", "n_comp_nm": "COMP_NONMEDIA_COLS", "S_comp_nm": "COMP_NONMEDIA_COLS",
+    "n_price": "PRICE_COLS", "S_price": "PRICE_COLS",
     "Ls_comp": "COMP_MEDIA_COLS", "delta_comp": "COMP_MEDIA_COLS",
     "n_comp": "COMP_MEDIA_COLS", "S_comp": "COMP_MEDIA_COLS",
     "a_comp": "COMP_MEDIA_COLS",
@@ -195,10 +197,12 @@ def _block_slices(g: dict):
     if N_ADSTOCK:
         add("adstock_shape", N_ADSTOCK, cols=adstock_weibull_cols)
         add("adstock_scale", N_ADSTOCK, cols=adstock_weibull_cols)
-    add("Ls_own_nonmedia", N_OWN_NONMEDIA, cols=g["OWN_NONMEDIA_COLS"])
-    add("Ls_comp_nonmedia", N_COMP_NONMEDIA, cols=g["COMP_NONMEDIA_COLS"])
     add("delta_own_nonmedia", N_OWN_NONMEDIA, cols=g["OWN_NONMEDIA_COLS"])
     add("delta_comp_nonmedia", N_COMP_NONMEDIA, cols=g["COMP_NONMEDIA_COLS"])
+    add("n_own_nm", N_OWN_NONMEDIA, cols=g["OWN_NONMEDIA_COLS"])
+    add("S_own_nm", N_OWN_NONMEDIA, cols=g["OWN_NONMEDIA_COLS"])
+    add("n_comp_nm", N_COMP_NONMEDIA, cols=g["COMP_NONMEDIA_COLS"])
+    add("S_comp_nm", N_COMP_NONMEDIA, cols=g["COMP_NONMEDIA_COLS"])
     add("Ls_comp", N_COMP, cols=g["COMP_MEDIA_COLS"])
     add("delta_comp", N_COMP, cols=g["COMP_MEDIA_COLS"])
     add("n_comp", N_COMP, cols=g["COMP_MEDIA_COLS"])
@@ -209,6 +213,8 @@ def _block_slices(g: dict):
     add("cross_S", N_CROSS, pairs=g["CROSS_MEDIA_PAIRS"])
     add("cross_a", N_CROSS, pairs=g["CROSS_MEDIA_PAIRS"])
     add("delta_price", N_PRICE, cols=g["PRICE_COLS"])
+    add("n_price", N_PRICE, cols=g["PRICE_COLS"])
+    add("S_price", N_PRICE, cols=g["PRICE_COLS"])
     if USE_ORGANIC_DRIFT:
         add("mu", 1, scalar=True)
     add("sigma_y", 1, scalar=True)
@@ -376,21 +382,17 @@ def editable_params_for_role(role, g, col=None):
                       ("adstock_scale", "Adstock scale (λ)", False)]
         return specs
     if role == "price":
-        return [("delta_price", "Delta_price", False)]
+        return [("delta_price", "Delta_price", False),
+                ("n_price", "Hill alpha", False),
+                ("S_price", "Hill gamma (× max)", False)]
     if role == "non_media":
-        specs = [("Ls_own_nonmedia", "Beta persistence (Ls)", True),
-                 ("delta_own_nonmedia", "Delta", False)]
-        if weibull:
-            specs += [("adstock_shape", "Adstock shape (k)", False),
-                      ("adstock_scale", "Adstock scale (λ)", False)]
-        return specs
+        return [("delta_own_nonmedia", "Delta", False),
+                ("n_own_nm", "Hill alpha", False),
+                ("S_own_nm", "Hill gamma (× max)", False)]
     if role == "comp_nonmedia":
-        specs = [("Ls_comp_nonmedia", "Beta persistence (Ls_comp_nonmedia)", True),
-                 ("delta_comp_nonmedia", "Delta_comp_nonmedia", False)]
-        if weibull:
-            specs += [("adstock_shape", "Adstock shape (k)", False),
-                      ("adstock_scale", "Adstock scale (λ)", False)]
-        return specs
+        return [("delta_comp_nonmedia", "Delta_comp_nonmedia", False),
+                ("n_comp_nm", "Hill alpha", False),
+                ("S_comp_nm", "Hill gamma (× max)", False)]
     return []
 
 
